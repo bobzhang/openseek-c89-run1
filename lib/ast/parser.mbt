@@ -7,7 +7,7 @@ struct Parser {
 }
 
 ///|
-pub fn Parser::new(source : String, file : String) -> Parser {
+pub fn Parser::Parser(source : String, file : String) -> Parser {
   let lex = new_lexer(source, file)
   let cur = lex.next_token()
   let p = lex.next_token()
@@ -103,7 +103,7 @@ pub fn parse_translation_unit(
   source : String,
   file : String,
 ) -> TranslationUnit {
-  let parser = Parser::new(source, file)
+  let parser = Parser(source, file)
   let decls : Array[TopLevel] = []
   while !parser.check(Eof) {
     match parser.parse_external_declaration() {

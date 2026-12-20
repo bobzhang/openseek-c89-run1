@@ -14,13 +14,13 @@ pub fn type_size(@ast.Type) -> Int32
 
 // Types and methods
 type Analyzer
+pub fn Analyzer::Analyzer() -> Self
 pub fn Analyzer::lookup(Self, String) -> Symbol?
 pub fn Analyzer::lookup_struct(Self, String) -> @ast.Type?
 pub fn Analyzer::lookup_var_type(Self, String) -> @ast.Type?
-pub fn Analyzer::new() -> Self
 
 type Scope
-pub fn Scope::new() -> Self
+pub fn Scope::Scope() -> Self
 
 pub struct Symbol {
   name : String
@@ -39,10 +39,10 @@ pub enum SymbolKind {
 }
 
 type Symtab
+pub fn Symtab::Symtab() -> Self
 pub fn Symtab::add(Self, Symbol) -> Unit
 pub fn Symtab::current_scope(Self) -> Scope?
 pub fn Symtab::lookup(Self, String) -> Symbol?
-pub fn Symtab::new() -> Self
 pub fn Symtab::pop_scope(Self) -> Unit
 pub fn Symtab::push_scope(Self) -> Unit
 

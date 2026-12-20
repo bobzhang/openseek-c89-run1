@@ -6,14 +6,14 @@ struct Analyzer {
 }
 
 ///|
-pub fn Analyzer::new() -> Analyzer {
-  { symtab: Symtab::new(), structs: [], }
+pub fn Analyzer::Analyzer() -> Analyzer {
+  { symtab: Symtab(), structs: [], }
 }
 
 ///|
 /// Analyze a translation unit end-to-end
 pub fn analyze(tu : @ast.TranslationUnit) -> Analyzer {
-  let a = Analyzer::new()
+  let a = Analyzer()
   a.collect_globals(tu)
   a.analyze_bodies(tu)
   a
