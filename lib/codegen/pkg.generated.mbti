@@ -13,7 +13,7 @@ pub fn generate(@ast.TranslationUnit, @sema.Analyzer?) -> String
 
 // Types and methods
 type Codegen
-pub fn Codegen::new(@sema.Analyzer?) -> Self
+pub fn Codegen::Codegen(@sema.Analyzer?) -> Self
 
 // Type aliases
 

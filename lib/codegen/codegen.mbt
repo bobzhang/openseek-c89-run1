@@ -16,7 +16,7 @@ struct Codegen {
 }
 
 ///|
-pub fn Codegen::new(analyzer : @sema.Analyzer?) -> Codegen {
+pub fn Codegen::Codegen(analyzer : @sema.Analyzer?) -> Codegen {
   {
     output: StringBuilder::StringBuilder(),
     label_counter: 0,
@@ -38,7 +38,7 @@ pub fn generate(
   tu : @ast.TranslationUnit,
   analyzer : @sema.Analyzer?,
 ) -> String {
-  let cg = Codegen::new(analyzer)
+  let cg = Codegen(analyzer)
 
   // First pass: collect global variable declarations
   for decl in tu.decls {

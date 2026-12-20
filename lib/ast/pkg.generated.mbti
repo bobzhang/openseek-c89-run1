@@ -175,7 +175,7 @@ pub struct Param {
 }
 
 type Parser
-pub fn Parser::new(String, String) -> Self
+pub fn Parser::Parser(String, String) -> Self
 
 pub enum Signed {
   Signed

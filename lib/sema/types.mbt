@@ -24,7 +24,7 @@ struct Scope {
 }
 
 ///|
-pub fn Scope::new() -> Scope {
+pub fn Scope::Scope() -> Scope {
   { symbols: [], }
 }
 
@@ -50,13 +50,13 @@ struct Symtab {
 }
 
 ///|
-pub fn Symtab::new() -> Symtab {
-  { scopes: [Scope::new()], }
+pub fn Symtab::Symtab() -> Symtab {
+  { scopes: [Scope()], }
 }
 
 ///|
 pub fn Symtab::push_scope(self : Symtab) -> Unit {
-  self.scopes.push(Scope::new())
+  self.scopes.push(Scope())
 }
 
 ///|
