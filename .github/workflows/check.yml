@@ -21,5 +21,6 @@ jobs:
       - run: moon version --all
       - run: moon update
       - run: moon check --deny-warn --target native
+      - run: moon check --deny-warn runtests.mbtx
       - run: moon fmt --check
       - run: moon test --target native

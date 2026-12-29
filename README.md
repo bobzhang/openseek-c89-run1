@@ -24,7 +24,7 @@ analysis → arm64 code generation:
 
 It passes **129 of its own 132 end-to-end tests** (120 valid programs that
 must compile-run-match, 12 invalid programs that must be rejected) on a
-clean run: `sh ./runtests.sh`.
+clean run: `moon run runtests.mbtx`.
 
 ## Known limitations (be honest)
 
@@ -39,7 +39,7 @@ but its own independent review and later checking found real defects:
   semantics). These were **not independently confirmed against a reference
   compiler** — treat them as open questions, not verified failures.
 
-Crucially, `runtests.sh` validates against **expected values the agent
+Crucially, `runtests.mbtx` validates against **expected values the agent
 wrote itself**, so "129/132 pass" demonstrates broad feature coverage and
 internal consistency — **not** verified conformance to the C89 standard.
 
@@ -57,7 +57,7 @@ compiler features. It is preserved here unedited as an honest record.
 ```sh
 moon build --target native cmd/cc     # build the compiler
 moon run --target native cmd/cc -- path/to/file.c   # compile one file
-sh ./runtests.sh                       # run the end-to-end suite
+moon run runtests.mbtx                  # run the end-to-end suite
 ```
 
 ## Provenance
