@@ -1,0 +1,218 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+/// C89 Compiler Test Runner
+
+///|
+fn extract_expect(
+  source : String,
+  marker : String,
+  suffix_key : String,
+) -> String {
+  for line in source.split("\n") {
+    let line = line.trim_end(chars="\r")
+    if line.contains(marker) {
+      match line.rev_find(suffix_key) {
+        Some(idx) => return line[idx + suffix_key.length():].to_owned()
+        None => ()
+      }
+    }
+  }
+  ""
+}
+
+///|
+fn pad_right(s : String, width : Int32) -> String {
+  if s.length() >= width {
+    return s
+  }
+  let buf = StringBuilder::StringBuilder(capacity=width)
+  buf.write_string(s)
+  for _ in s.length()..<width {
+    buf.write_char(' ')
+  }
+  buf.to_string()
+}
+
+///|
+async fn list_c_files(dir : String) -> Array[String] {
+  let entries = @fs.readdir(dir)
+  entries.sort_by(String::lexical_compare)
+  let files : Array[String] = []
+  for entry in entries {
+    if entry.has_suffix(".c") {
+      files.push(entry)
+    }
+  }
+  files
+}
+
+///|
+async fn build_compiler() -> String {
+  let res = @process.run(
+    "moon",
+    ["build", "--target", "native", "--output-json", "cmd/cc"],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  if res.exit_code != 0 {
+    let out = res.stdout_text()
+    let err = res.stderr_text()
+    if out != "" {
+      println(out)
+    }
+    if err != "" {
+      println(err)
+    }
+    println("error: failed to build cmd/cc (exit \{res.exit_code})")
+    @env.exit(1)
+  }
+  for line in res.stdout_text().split("\n") {
+    let trimmed = line.trim()
+    if !trimmed.has_prefix("{") {
+      continue
+    }
+    try @json.parse(trimmed) catch {
+      _ => continue
+    } noraise {
+      {
+        "$message_type": String("artifact"),
+        "package": String("dii/c89/cmd/cc"),
+        "path": String(path),
+        ..
+      } => return path
+      _ => ()
+    }
+  }
+  "_build/native/debug/build/cmd/cc/cc.exe"
+}
+
+///|
+async fn cleanup_outputs(bin : String) -> Unit {
+  @fs.remove(bin, allow_missing=true)
+  @fs.remove("\{bin}.s", allow_missing=true)
+}
+
+///|
+async fn run_valid_test(cc_bin : String, entry : String) -> (Bool, String) {
+  let name = entry[:entry.length() - 2].to_owned()
+  let path = "tests/valid/\{entry}"
+  let bin = "tests/valid/\{name}"
+  let source = @fs.read_text(path)
+  let expected_exit = extract_expect(source, "EXPECT:EXIT=", "EXIT=")
+  let expected_stdout = extract_expect(source, "EXPECT:STDOUT=", "STDOUT=")
+  let prefix = "  \{pad_right("\{name}:", 30)} "
+
+  let compile_res = @process.run(
+    cc_bin,
+    [path],
+    stdout=Discard,
+    stderr=Discard,
+    accepted_exit_code=_ => true,
+  )
+  if compile_res.exit_code != 0 {
+    cleanup_outputs(bin)
+    return (false, "\{prefix}COMPILE FAIL")
+  }
+
+  let run_res = @process.run("./\{bin}", [], stdout=Collect, stderr=Discard, accepted_exit_code=_ => {
+    true
+  })
+  let actual_exit = if run_res.exit_code < 0 {
+    128 - run_res.exit_code
+  } else {
+    run_res.exit_code
+  }
+  let actual_stdout = run_res.stdout_text().trim_end(chars="\n").to_owned()
+  cleanup_outputs(bin)
+
+  if actual_exit.to_string() != expected_exit {
+    (
+      false,
+      "\{prefix}FAIL (got exit \{actual_exit}, expected \{expected_exit})",
+    )
+  } else if expected_stdout != "" && actual_stdout != expected_stdout {
+    (
+      false,
+      "\{prefix}FAIL (stdout mismatch: got '\{actual_stdout}', expected '\{expected_stdout}')",
+    )
+  } else {
+    (true, "\{prefix}PASS")
+  }
+}
+
+///|
+async fn run_invalid_test(cc_bin : String, entry : String) -> (Bool, String) {
+  let name = entry[:entry.length() - 2].to_owned()
+  let path = "tests/invalid/\{entry}"
+  let bin = "tests/invalid/\{name}"
+  let prefix = "  \{pad_right("\{name}:", 30)} "
+
+  let compile_res = @process.run(
+    cc_bin,
+    [path],
+    stdout=Discard,
+    stderr=Discard,
+    accepted_exit_code=_ => true,
+  )
+  cleanup_outputs(bin)
+
+  if compile_res.exit_code == 0 {
+    (false, "\{prefix}FAIL (should have been rejected)")
+  } else {
+    (true, "\{prefix}PASS")
+  }
+}
+
+///|
+fn main {
+  let cc_bin = build_compiler()
+  let mut passed = 0
+  let mut failed = 0
+
+  println("=== Running valid C tests ===")
+  let valid_tasks : Array[async () -> (Bool, String)] = []
+  for entry in list_c_files("tests/valid") {
+    valid_tasks.push(() => run_valid_test(cc_bin, entry))
+  }
+  for result in @async.all(valid_tasks, max_concurrency=8) {
+    let (ok, line) = result
+    println(line)
+    if ok {
+      passed += 1
+    } else {
+      failed += 1
+    }
+  }
+
+  println("")
+  println("=== Running invalid C tests ===")
+  let invalid_tasks : Array[async () -> (Bool, String)] = []
+  for entry in list_c_files("tests/invalid") {
+    invalid_tasks.push(() => run_invalid_test(cc_bin, entry))
+  }
+  for result in @async.all(invalid_tasks, max_concurrency=8) {
+    let (ok, line) = result
+    println(line)
+    if ok {
+      passed += 1
+    } else {
+      failed += 1
+    }
+  }
+
+  println("")
+  println("=== Results: \{passed} passed, \{failed} failed ===")
+  if failed != 0 {
+    @env.exit(1)
+  }
+}
