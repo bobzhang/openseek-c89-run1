@@ -41,8 +41,7 @@ async fn resolve_includes(source : String, base_dir : String) -> String {
         Some(e) => {
           let filename = rest[:e].to_owned()
           let full_path = base_dir + "/" + filename
-          let included_data = @fs.read_file(full_path)
-          let included_src = included_data.text()
+          let included_src = @fs.read_text(full_path)
           result.write_string(included_src + "\n")
         }
         None => result.write_string(line + "\n")
@@ -67,13 +66,12 @@ async fn main_async() -> Unit {
     _ => None
   }
   if input_opt is None {
-    @stdio.stderr.write("error: no input file\n")
+    @stdio.stderr.text.write("error: no input file\n")
     @env.exit(1)
   }
   let input = input_opt.unwrap()
 
-  let data = @fs.read_file(input)
-  let raw_source = data.text()
+  let raw_source = @fs.read_text(input)
 
   // Resolve #include directives
   let source = resolve_includes(raw_source, dirname(input))
@@ -89,7 +87,7 @@ async fn main_async() -> Unit {
     }
   }
   if !has_func {
-    @stdio.stderr.write("error: no functions found\n")
+    @stdio.stderr.text.write("error: no functions found\n")
     @env.exit(1)
   }
   // Run semantic analysis
@@ -97,15 +95,13 @@ async fn main_async() -> Unit {
   let asm_code = @codegen.generate(tu, Some(analyzer))
 
   let s_file = strip_c_suffix(input) + ".s"
-  @fs.write_file(s_file, asm_code, create_mode=@fs.CreateMode::CreateOrTruncate)
+  @fs.write_text(s_file, asm_code, create_mode=@fs.CreateMode::CreateOrTruncate)
 
   let out_file = strip_c_suffix(input)
-  let (exit_code, _stdout, stderr) = @process.collect_output("cc", [
-    "-o", out_file, s_file,
-  ])
+  let res = @process.run("cc", ["-o", out_file, s_file], stderr=Collect)
 
-  if exit_code != 0 {
-    @stdio.stderr.write(stderr.text() + "\n")
+  if res.exit_code != 0 {
+    @stdio.stderr.text.write(res.stderr_text() + "\n")
     @env.exit(1)
   }
 
