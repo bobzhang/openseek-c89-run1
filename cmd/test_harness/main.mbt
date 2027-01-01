@@ -124,12 +124,12 @@ fn compile_c(source : String, filename : String) -> String {
   @codegen.generate(tu)
 }
 
-fn parse_expected_exit(source : String) -> Int {
+fn parse_expected_exit(source : String) -> Int32 {
   for line in source.split("\n") {
     let s = line.trim()
     if s.starts_with("// EXPECT:EXIT=") {
       let rest = s[14:].trim().to_owned()
-      let n : Int = @string.from_str(rest) catch { _ => 0 }
+      let n : Int32 = @string.from_str(rest) catch { _ => 0 }
       return n
     }
   }
